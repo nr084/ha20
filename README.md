@@ -1,26 +1,28 @@
 <div align="center">
 
-# HA 2.0 · Total Commander
+# HA 2.1 · Total Commander
 
 **HA archive plugin for Windows** &nbsp; · &nbsp; x86 + x64 &nbsp; · &nbsp; GPL v2
 
 **English** · [Русский](README.ru.md)
 
-[**Download HA 2.0**](https://github.com/nr084/ha20/releases/latest/download/ha-2.0.zip) &nbsp; · &nbsp; [Website](https://nr084.github.io/ha20/) &nbsp; · &nbsp; [SHA-256](https://github.com/nr084/ha20/releases/latest/download/SHA256SUMS.txt)
+[**Download HA 2.1**](https://github.com/nr084/ha20/releases/download/v2.1/ha-2.1.zip) &nbsp; · &nbsp; [Website](https://nr084.github.io/ha20/) &nbsp; · &nbsp; [SHA-256](https://github.com/nr084/ha20/releases/download/v2.1/SHA256SUMS.txt)
 
 </div>
 
 Open legacy **.ha** archives directly in a Total Commander panel. Extract individual files, search archived text, or add and remove entries. One ZIP includes both plugin architectures.
 
+**New in 2.1** · A compact settings dialog with one row per method. Use the arrow keys to select a method and Enter to save. Your previous choice is preserved.
+
 ## Installation
 
-1. Open **ha-2.0.zip** in Total Commander and confirm installation.
+1. Open **ha-2.1.zip** in Total Commander and confirm installation.
 2. If HA is already assigned to an older plugin, replace that association.
 3. Press **Enter** on an archive to browse it. To create one, select files, press **Alt+F5** and choose HA.
 
 ## Choosing a method
 
-<p align="center"><img src="settings-en.png" width="460" alt="HA 2.0 settings dialog"></p>
+<p align="center"><img src="settings-en.png" width="460" alt="HA 2.1 settings dialog"></p>
 
 | Method | When to use it |
 | --- | --- |
@@ -53,7 +55,6 @@ The first script builds and tests both DLLs and writes the installer ZIP, source
 
 - **HA** © 1995 Harri Hirvola
 - **HAWCX** © 1999–2002 Siarzhuk Zharski (Sergey Zharsky)
-- **HA 2.0** © nr084 · 29.12.2026
+- **HA 2.1** © nr084 · 29.12.2026
 
 [GNU General Public License v2](LICENSE) · [WCX Plugin Guide 2.21se](https://plugins.ghisler.com/plugins/wcx_ref2.21se_chm.zip) · [Report an issue](https://github.com/nr084/ha20/issues)
-

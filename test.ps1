@@ -6,7 +6,7 @@ $env:ZIG_GLOBAL_CACHE_DIR="$env:TEMP\ha20-zig"
 foreach($arch in 'x86_64','x86'){
     $dir=New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGuid().ToString()))
     try {
-        if($Stage){ Copy-Item "$Stage\HA.wcx*" $dir } else { Expand-Archive -LiteralPath dist/ha-2.0.zip -DestinationPath $dir }
+        if($Stage){ Copy-Item "$Stage\HA.wcx*" $dir } else { Expand-Archive -LiteralPath dist/ha-2.1.zip -DestinationPath $dir }
         & $zig c++ -target "$arch-windows-gnu" -std=c++20 -O2 -s Test.cpp -o "$dir\test.exe"
         if($LASTEXITCODE){throw "Test build failed"}
         Push-Location $dir
@@ -18,4 +18,3 @@ foreach($arch in 'x86_64','x86'){
         if($dir.Parent.FullName -eq $env:TEMP){Remove-Item -LiteralPath $dir.FullName -Recurse -Force}
     }
 }
-

@@ -1,4 +1,4 @@
-// HA 2.0 • © nr084, 29.12.2026 • GPL-2.0
+// HA 2.1 • © nr084, 29.12.2026 • GPL-2.0
 #define NOMINMAX
 #include <windows.h>
 #include <io.h>
@@ -440,4 +440,3 @@ API int WINAPI DeleteFilesW(WCHAR* p,WCHAR* l) WCX_NAME(DeleteFilesW);
 API int WINAPI DeleteFilesW(WCHAR* p,WCHAR* l){return modify<WCHAR>(p,nullptr,nullptr,l,0,true);}
 API int WINAPI DeleteFiles(char* p,char* l) WCX_NAME(DeleteFiles);
 API int WINAPI DeleteFiles(char* p,char* l){return modify<char>(p,nullptr,nullptr,l,0,true);}
-

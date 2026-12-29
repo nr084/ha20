@@ -9,9 +9,9 @@ try {
     $bin = @("$stage\HA.wcx","$stage\HA.wcx64") + $docs
     $src = @('Plugin.cpp','HAEngine.h','Hsc.cpp','Asc.cpp','Acoder.cpp','Swdict.cpp',
              'Codec.cpp','wcx.h','Test.cpp','HA.rc','build.ps1','test.ps1','release.ps1','index.html') + $docs
-    Compress-Archive -LiteralPath $bin -DestinationPath dist\ha-2.0.zip -Force
-    Compress-Archive -LiteralPath $src -DestinationPath dist\ha-2.0-src.zip -Force
-    Get-FileHash dist\ha-2.0.zip,dist\ha-2.0-src.zip | ForEach-Object {
+    Compress-Archive -LiteralPath $bin -DestinationPath dist\ha-2.1.zip -Force
+    Compress-Archive -LiteralPath $src -DestinationPath dist\ha-2.1-src.zip -Force
+    Get-FileHash dist\ha-2.1.zip,dist\ha-2.1-src.zip | ForEach-Object {
         "$($_.Hash.ToLowerInvariant())  $([IO.Path]::GetFileName($_.Path))"
     } | Set-Content dist\SHA256SUMS.txt -Encoding ascii
 } finally {

@@ -1,40 +1,35 @@
 #pragma code_page(65001)
 #include <windows.h>
-1 DIALOGEX 0,0,274,166
+1 DIALOGEX 0,0,208,104
 STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "HA 2.0  ·  Total Commander"
+CAPTION "HA 2.1  ·  Метод сжатия"
 FONT 9,"Segoe UI"
 BEGIN
- GROUPBOX "Метод сжатия", -1,10,7,254,119
- AUTORADIOBUTTON "HSC   •   Максимальное сжатие",102,21,23,230,12,WS_GROUP | WS_TABSTOP
- LTEXT "Для текста и исходного кода",-1,34,37,220,10
- AUTORADIOBUTTON "ASC   •   Быстрое сжатие",101,21,55,230,12
- LTEXT "Для повседневной упаковки файлов",-1,34,69,220,10
- AUTORADIOBUTTON "CPY   •   Без сжатия",100,21,87,230,12
- LTEXT "Для фото, видео и готовых архивов",-1,34,101,220,10
- LTEXT "© nr084   ·   29.12.2026",-1,11,141,111,12
- DEFPUSHBUTTON "Сохранить",IDOK,132,136,65,20,WS_GROUP
- PUSHBUTTON "Отмена",IDCANCEL,202,136,62,20
+ AUTORADIOBUTTON "&HSC     Максимальное сжатие",102,12,9,186,13,WS_GROUP | WS_TABSTOP
+ AUTORADIOBUTTON "&ASC     Быстрое сжатие",101,12,29,186,13
+ AUTORADIOBUTTON "&CPY     Без сжатия",100,12,49,186,13
+ CONTROL "",-1,"Static",SS_ETCHEDHORZ | WS_GROUP,10,69,188,1
+ LTEXT "© nr084  ·  29.12.2026",-1,10,82,92,12
+ DEFPUSHBUTTON "OK",IDOK,104,77,44,19,WS_GROUP
+ PUSHBUTTON "Отмена",IDCANCEL,153,77,45,19
 END
-2 DIALOGEX 0,0,274,166
+2 DIALOGEX 0,0,208,104
 STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "HA 2.0  ·  Total Commander"
+CAPTION "HA 2.1  ·  Compression method"
 FONT 9,"Segoe UI"
 BEGIN
- GROUPBOX "Compression method", -1,10,7,254,119
- AUTORADIOBUTTON "HSC   •   Maximum compression",102,21,23,230,12,WS_GROUP | WS_TABSTOP
- LTEXT "For text and source code",-1,34,37,220,10
- AUTORADIOBUTTON "ASC   •   Fast compression",101,21,55,230,12
- LTEXT "For everyday archiving",-1,34,69,220,10
- AUTORADIOBUTTON "CPY   •   Store without compression",100,21,87,230,12
- LTEXT "For photos, videos and existing archives",-1,34,101,220,10
- LTEXT "© nr084   ·   29.12.2026",-1,11,141,111,12
- DEFPUSHBUTTON "Save",IDOK,132,136,65,20,WS_GROUP
- PUSHBUTTON "Cancel",IDCANCEL,202,136,62,20
+ AUTORADIOBUTTON "&HSC     Maximum compression",102,12,9,186,13,WS_GROUP | WS_TABSTOP
+ AUTORADIOBUTTON "&ASC     Fast compression",101,12,29,186,13
+ AUTORADIOBUTTON "&CPY     Store without compression",100,12,49,186,13
+ CONTROL "",-1,"Static",SS_ETCHEDHORZ | WS_GROUP,10,69,188,1
+ LTEXT "© nr084  ·  29.12.2026",-1,10,82,92,12
+ DEFPUSHBUTTON "OK",IDOK,104,77,44,19,WS_GROUP
+ PUSHBUTTON "Cancel",IDCANCEL,153,77,45,19
 END
+
 1 VERSIONINFO
-FILEVERSION 2,0,0,0
-PRODUCTVERSION 2,0,0,0
+FILEVERSION 2,1,0,0
+PRODUCTVERSION 2,1,0,0
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_DLL
 BEGIN
@@ -43,9 +38,9 @@ BEGIN
   BLOCK "040904B0"
   BEGIN
    VALUE "FileDescription","HA archiver for Total Commander"
-   VALUE "FileVersion","2.0.0"
-   VALUE "ProductName","HA 2.0"
-   VALUE "ProductVersion","2.0.0"
+   VALUE "FileVersion","2.1.0"
+   VALUE "ProductName","HA 2.1"
+   VALUE "ProductVersion","2.1.0"
    VALUE "LegalCopyright","© nr084, 29.12.2026 • HAWCX © Siarzhuk Zharski 1999–2002"
   END
  END
@@ -54,4 +49,3 @@ BEGIN
   VALUE "Translation",0x409,1200
  END
 END
-

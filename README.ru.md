@@ -1,26 +1,28 @@
 <div align="center">
 
-# HA 2.0 · Total Commander
+# HA 2.1 · Total Commander
 
 **Архиватор HA для Windows** &nbsp; · &nbsp; x86 + x64 &nbsp; · &nbsp; GPL v2
 
 [English](README.md) · **Русский**
 
-[**Скачать HA 2.0**](https://github.com/nr084/ha20/releases/latest/download/ha-2.0.zip) &nbsp; · &nbsp; [Сайт](https://nr084.github.io/ha20/?lang=ru) &nbsp; · &nbsp; [SHA-256](https://github.com/nr084/ha20/releases/latest/download/SHA256SUMS.txt)
+[**Скачать HA 2.1**](https://github.com/nr084/ha20/releases/download/v2.1/ha-2.1.zip) &nbsp; · &nbsp; [Сайт](https://nr084.github.io/ha20/?lang=ru) &nbsp; · &nbsp; [SHA-256](https://github.com/nr084/ha20/releases/download/v2.1/SHA256SUMS.txt)
 
 </div>
 
 Открывайте старые архивы **.ha** прямо в панели Total Commander. Извлекайте отдельные файлы, ищите текст внутри архива и добавляйте или удаляйте записи. В одном ZIP есть обе версии плагина.
 
+**Новое в 2.1** · В компактном окне настроек каждый метод занимает одну строку. Выберите его стрелками и нажмите Enter. При обновлении прежняя настройка сохраняется.
+
 ## Установка
 
-1. Откройте **ha-2.0.zip** в Total Commander и подтвердите установку.
+1. Откройте **ha-2.1.zip** в Total Commander и подтвердите установку.
 2. Если расширение HA уже занято старой версией, обновите привязку.
 3. Нажмите **Enter** на архиве для просмотра или **Alt+F5** на выделенных файлах для создания архива. Выберите HA.
 
 ## Выбор метода
 
-<p align="center"><img src="settings-ru.png" width="460" alt="Окно настройки HA 2.0"></p>
+<p align="center"><img src="settings-ru.png" width="460" alt="Окно настройки HA 2.1"></p>
 
 | Метод | Когда использовать |
 | --- | --- |
@@ -53,7 +55,6 @@
 
 - **HA** © 1995 Harri Hirvola
 - **HAWCX** © 1999–2002 Siarzhuk Zharski (Sergey Zharsky)
-- **HA 2.0** © nr084 · 29.12.2026
+- **HA 2.1** © nr084 · 29.12.2026
 
 [GNU General Public License v2](LICENSE) · [WCX Plugin Guide 2.21se](https://plugins.ghisler.com/plugins/wcx_ref2.21se_chm.zip) · [Сообщить об ошибке](https://github.com/nr084/ha20/issues)
-
