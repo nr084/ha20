@@ -6,6 +6,7 @@
 !/Codec.cpp
 !/HA.rc
 !/HAEngine.h
+!/Theme.h
 !/Hsc.cpp
 !/LICENSE
 !/Plugin.cpp
@@ -21,3 +22,5 @@
 !/settings-ru.png
 !/test.ps1
 !/wcx.h
+!/settings-en-dark.png
+!/settings-ru-dark.png

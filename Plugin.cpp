@@ -1,4 +1,4 @@
-// HA 2.1 • © nr084, 29.12.2026 • GPL-2.0
+// HA 2.2 • © nr084, 29.12.2026 • GPL-2.0
 #define NOMINMAX
 #include <windows.h>
 #include <io.h>
@@ -11,6 +11,7 @@
 #include <atomic>
 #include <ctime>
 #include "HAEngine.h"
+#include "Theme.h"
 #pragma pack(push,1)
 #include "wcx.h"
 #pragma pack(pop)
@@ -278,10 +279,19 @@ API void WINAPI PackSetDefaultParams(PackDefaultParamStruct* p) try {
     int m=GetPrivateProfileIntW(L"HA20",L"Method",2,ini.c_str());
     if(m>=0 && m<=2) method=m;
 } catch(...) {}
-INT_PTR CALLBACK settings(HWND w,UINT msg,WPARAM wp,LPARAM){
+INT_PTR CALLBACK settings(HWND w,UINT msg,WPARAM wp,LPARAM lp){
     if(msg==WM_INITDIALOG){
+        SetWindowLongPtrW(w,DWLP_USER,lp);
+        reinterpret_cast<theme::Dialog*>(lp)->refresh(w,true);
         CheckRadioButton(w,100,102,100+method.load());
         return TRUE;
+    }
+    auto style=reinterpret_cast<theme::Dialog*>(GetWindowLongPtrW(w,DWLP_USER));
+    if(style){
+        if(msg==WM_SETTINGCHANGE || msg==WM_THEMECHANGED || msg==WM_SYSCOLORCHANGE)
+            PostMessageW(w,WM_APP+22,0,0);
+        if(msg==WM_APP+22) style->refresh(w);
+        if(auto brush=style->colors(msg,wp)) return brush;
     }
     if(msg!=WM_COMMAND) return FALSE;
     if(LOWORD(wp)==IDOK){
@@ -297,7 +307,8 @@ INT_PTR CALLBACK settings(HWND w,UINT msg,WPARAM wp,LPARAM){
 API void WINAPI ConfigurePacker(HWND parent,HINSTANCE module) WCX_NAME(ConfigurePacker);
 API void WINAPI ConfigurePacker(HWND parent,HINSTANCE module){
     const int dialog = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_RUSSIAN ? 1 : 2;
-    DialogBoxW(module,MAKEINTRESOURCEW(dialog),parent,settings);
+    theme::Dialog style{parent};
+    DialogBoxParamW(module,MAKEINTRESOURCEW(dialog),parent,settings,(LPARAM)&style);
 }
 
 struct Item {

@@ -7,10 +7,65 @@
 #include "wcx.h"
 #pragma pack(pop)
 #define CHECK(x) if(!(x)){printf("FAIL line %d: %s\n",__LINE__,#x);return 1;}
+#include "Theme.h"
+
+static LRESULT CALLBACK hostProc(HWND w,UINT msg,WPARAM wp,LPARAM lp){
+    if(msg==WM_ERASEBKGND){
+        RECT r{0,0,500,500};
+        theme::fill((HDC)wp,r,GetWindowLongPtrW(w,GWLP_USERDATA)?RGB(28,28,28):RGB(250,250,250));
+        return 1;
+    }
+    return DefWindowProcW(w,msg,wp,lp);
+}
+static INT_PTR CALLBACK noop(HWND,UINT,WPARAM,LPARAM){return FALSE;}
+
+static int testThemes(HMODULE lib){
+    WNDCLASSW cls{};
+    cls.hInstance=GetModuleHandleW(nullptr);
+    cls.lpfnWndProc=hostProc;
+    cls.lpszClassName=L"HAThemeTest";
+    CHECK(RegisterClassW(&cls));
+    HWND host=CreateWindowW(cls.lpszClassName,L"",WS_POPUP,0,0,500,500,nullptr,nullptr,cls.hInstance,nullptr);
+    CHECK(host);
+    HIGHCONTRASTW hc{sizeof hc};
+    SystemParametersInfoW(SPI_GETHIGHCONTRAST,sizeof hc,&hc,0);
+    for(int language:{1,2}){
+        HWND w=CreateDialogParamW(lib,MAKEINTRESOURCEW(language),host,noop,0);
+        CHECK(w);
+        theme::Dialog style{host};
+        CheckRadioButton(w,100,102,101);
+        for(int dark:{0,1,0,1}){
+            SetWindowLongPtrW(host,GWLP_USERDATA,dark);
+            CHECK(theme::ownerTone(host)==dark);
+            style.refresh(w);
+            CHECK(style.dark==(dark && !(hc.dwFlags&HCF_HIGHCONTRASTON)));
+            CHECK(IsDlgButtonChecked(w,101)==BST_CHECKED);
+            if(style.dark){
+                HDC screen=GetDC(nullptr);
+                HDC dc=CreateCompatibleDC(screen);
+                HBITMAP image=CreateCompatibleBitmap(screen,256,100);
+                auto prev=SelectObject(dc,image);
+                SendMessageW(GetDlgItem(w,IDOK),WM_PRINTCLIENT,(WPARAM)dc,PRF_CLIENT);
+                CHECK(GetPixel(dc,0,0)==theme::surface);
+                SelectObject(dc,prev);
+                DeleteObject(image);
+                DeleteDC(dc);
+                ReleaseDC(nullptr,screen);
+            }
+        }
+        DestroyWindow(w);
+    }
+    DestroyWindow(host);
+    UnregisterClassW(cls.lpszClassName,cls.hInstance);
+    puts("Theme transitions OK");
+    return 0;
+}
+
 int WINAPI cancel(WCHAR*,int){return 0;}
 int main(){
     auto lib=LoadLibraryW(sizeof(void*)==8?L"HA.wcx64":L"HA.wcx");
     CHECK(lib);
+    CHECK(!testThemes(lib));
 #define GET(n,r,...) auto n=(r(WINAPI*)(__VA_ARGS__))GetProcAddress(lib,#n); CHECK(n)
     GET(OpenArchive,HANDLE,tOpenArchiveData*);
     GET(ReadHeader,int,HANDLE,tHeaderData*);
@@ -139,4 +194,3 @@ int main(){
     }
     puts("PASS");
 }
-

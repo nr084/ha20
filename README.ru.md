@@ -1,28 +1,28 @@
 <div align="center">
 
-# HA 2.1 · Total Commander
+# HA 2.2 · Total Commander
 
 **Архиватор HA для Windows** &nbsp; · &nbsp; x86 + x64 &nbsp; · &nbsp; GPL v2
 
 [English](README.md) · **Русский**
 
-[**Скачать HA 2.1**](https://github.com/nr084/ha20/releases/download/v2.1/ha-2.1.zip) &nbsp; · &nbsp; [Сайт](https://nr084.github.io/ha20/?lang=ru) &nbsp; · &nbsp; [SHA-256](https://github.com/nr084/ha20/releases/download/v2.1/SHA256SUMS.txt)
+[**Скачать HA 2.2**](https://github.com/nr084/ha20/releases/download/v2.2/ha-2.2.zip) &nbsp; · &nbsp; [Сайт](https://nr084.github.io/ha20/?lang=ru) &nbsp; · &nbsp; [SHA-256](https://github.com/nr084/ha20/releases/download/v2.2/SHA256SUMS.txt)
 
 </div>
 
 Открывайте старые архивы **.ha** прямо в панели Total Commander. Извлекайте отдельные файлы, ищите текст внутри архива и добавляйте или удаляйте записи. В одном ZIP есть обе версии плагина.
 
-**Новое в 2.1** · В компактном окне настроек каждый метод занимает одну строку. Выберите его стрелками и нажмите Enter. При обновлении прежняя настройка сохраняется.
+**Новое в 2.2** · Окно настроек автоматически подбирает светлую или тёмную тему по оформлению родительского окна Total Commander при открытии. Если определить его цвет не удалось, используется тема приложений Windows. В режиме высокой контрастности сохраняются системные цвета. Оформление заголовка зависит от Windows.
 
 ## Установка
 
-1. Откройте **ha-2.1.zip** в Total Commander и подтвердите установку.
+1. Откройте **ha-2.2.zip** в Total Commander и подтвердите установку.
 2. Если расширение HA уже занято старой версией, обновите привязку.
 3. Нажмите **Enter** на архиве для просмотра или **Alt+F5** на выделенных файлах для создания архива. Выберите HA.
 
 ## Выбор метода
 
-<p align="center"><img src="settings-ru.png" width="460" alt="Окно настройки HA 2.1"></p>
+<p align="center"><img src="settings-ru.png" width="46%" alt="Окно настройки HA 2.2"> <img src="settings-ru-dark.png" width="46%" alt="Настройки HA 2.2 · тёмная тема"></p>
 
 | Метод | Когда использовать |
 | --- | --- |
@@ -55,6 +55,6 @@
 
 - **HA** © 1995 Harri Hirvola
 - **HAWCX** © 1999–2002 Siarzhuk Zharski (Sergey Zharsky)
-- **HA 2.1** © nr084 · 29.12.2026
+- **HA 2.2** © nr084 · 29.12.2026
 
 [GNU General Public License v2](LICENSE) · [WCX Plugin Guide 2.21se](https://plugins.ghisler.com/plugins/wcx_ref2.21se_chm.zip) · [Сообщить об ошибке](https://github.com/nr084/ha20/issues)
