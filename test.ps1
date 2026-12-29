@@ -1,0 +1,21 @@
+param([string]$Stage)
+$ErrorActionPreference='Stop'
+Set-Location $PSScriptRoot
+$zig=(Resolve-Path '.\.tools\zig-x86_64-windows-0.17.1\zig.exe').Path
+$env:ZIG_GLOBAL_CACHE_DIR="$env:TEMP\ha20-zig"
+foreach($arch in 'x86_64','x86'){
+    $dir=New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGuid().ToString()))
+    try {
+        if($Stage){ Copy-Item "$Stage\HA.wcx*" $dir } else { Expand-Archive -LiteralPath dist/ha-2.0.zip -DestinationPath $dir }
+        & $zig c++ -target "$arch-windows-gnu" -std=c++20 -O2 -s Test.cpp -o "$dir\test.exe"
+        if($LASTEXITCODE){throw "Test build failed"}
+        Push-Location $dir
+        try {
+            & .\test.exe
+            if($LASTEXITCODE){throw "Tests failed $arch $LASTEXITCODE"}
+        } finally {Pop-Location}
+    } finally {
+        if($dir.Parent.FullName -eq $env:TEMP){Remove-Item -LiteralPath $dir.FullName -Recurse -Force}
+    }
+}
+

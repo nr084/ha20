@@ -1,0 +1,8 @@
+[plugininstall]
+description=HA 2.0 (x86 + x64) - CPY / ASC / HSC
+type=wcx
+file=HA.wcx
+defaultdir=ha20
+defaultextension=ha
+flags=223
+version=2.0

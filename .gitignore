@@ -1,0 +1,23 @@
+# Publish only the source, documentation and build scripts.
+/*
+!/.gitignore
+!/Acoder.cpp
+!/Asc.cpp
+!/Codec.cpp
+!/HA.rc
+!/HAEngine.h
+!/Hsc.cpp
+!/LICENSE
+!/Plugin.cpp
+!/README.md
+!/README.ru.md
+!/Swdict.cpp
+!/Test.cpp
+!/build.ps1
+!/index.html
+!/pluginst.inf
+!/release.ps1
+!/settings-en.png
+!/settings-ru.png
+!/test.ps1
+!/wcx.h

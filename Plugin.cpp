@@ -1,0 +1,443 @@
+// HA 2.0 • © nr084, 29.12.2026 • GPL-2.0
+#define NOMINMAX
+#include <windows.h>
+#include <io.h>
+#include <fcntl.h>
+#include <share.h>
+#include <string>
+#include <vector>
+#include <memory>
+#include <algorithm>
+#include <atomic>
+#include <ctime>
+#include "HAEngine.h"
+#pragma pack(push,1)
+#include "wcx.h"
+#pragma pack(pop)
+using namespace std;
+#define API extern "C" __declspec(dllexport)
+#ifdef __i386__
+#define WCX_NAME(n) __asm__("_" #n)
+#else
+#define WCX_NAME(n)
+#endif
+#define FAIL catch(int e){return e;} catch(...){return E_NO_MEMORY;}
+
+wstring wide(const wchar_t* s){return s?s:L"";}
+wstring wide(const char* s){
+    if(!s || !*s) return {};
+    int n=MultiByteToWideChar(CP_ACP,MB_ERR_INVALID_CHARS,s,-1,nullptr,0);
+    if(!n) throw E_BAD_DATA;
+    wstring r(n,0);
+    MultiByteToWideChar(CP_ACP,MB_ERR_INVALID_CHARS,s,-1,r.data(),n);
+    r.pop_back();
+    return r;
+}
+string narrow(const wstring& s){
+    int n=WideCharToMultiByte(CP_ACP,0,s.c_str(),-1,nullptr,0,nullptr,nullptr);
+    if(!n) throw E_BAD_DATA;
+    string r(n,0);
+    WideCharToMultiByte(CP_ACP,0,s.c_str(),-1,r.data(),n,nullptr,nullptr);
+    r.pop_back();
+    if(wide(r.c_str())!=s) throw E_BAD_DATA;
+    return r;
+}
+void validate(const wstring& path){
+    if(path.empty() || path.size()>=1024) throw E_BAD_DATA;
+    for(size_t i=0;i<path.size();){
+        auto end=path.find(L'\\',i);
+        auto part=path.substr(i,end-i);
+        if(part.empty() || part.back()=='.' || part.back()==' ' ||
+           part.find_first_of(L":/*?\"<>|")!=wstring::npos) throw E_BAD_DATA;
+        for(auto c:part) if(c<32) throw E_BAD_DATA;
+        auto base=part.substr(0,part.find_first_of(L". "));
+        CharUpperBuffW(base.data(),base.size());
+        if(base==L"CON" || base==L"NUL" || base==L"PRN" || base==L"AUX" ||
+          (base.size()==4 && (base.starts_with(L"COM") || base.starts_with(L"LPT")) &&
+           wcschr(L"0123456789¹²³",base[3]))) throw E_BAD_DATA;
+        if(end==wstring::npos) break;
+        i=end+1;
+    }
+}
+using File=unique_ptr<FILE,decltype(&fclose)>;
+void seek(FILE* f,long long offset){if(_fseeki64(f,offset,SEEK_SET)) throw E_EREAD;}
+long long tell(FILE* f){auto p=_ftelli64(f); if(p<0) throw E_EREAD; return p;}
+void writeBytes(FILE* f,const void* p,size_t n){if(fwrite(p,1,n,f)!=n) throw E_EWRITE;}
+void readBytes(FILE* f,void* p,size_t n){if(fread(p,1,n,f)!=n) throw E_EREAD;}
+struct Transaction {
+    wstring dest,temp;
+    File file{nullptr,fclose};
+    Transaction(const wstring& path):dest(path){
+        for(int i=0;i<64;i++){
+            temp=dest+L".ha-"+to_wstring(GetCurrentProcessId())+L"-"+to_wstring(i);
+            int fd=_wopen(temp.c_str(),_O_BINARY|_O_CREAT|_O_EXCL|_O_RDWR,0600);
+            if(fd<0) continue;
+            file.reset(_fdopen(fd,"w+b"));
+            if(file) return;
+            _close(fd);
+            DeleteFileW(temp.c_str());
+            break;
+        }
+        throw E_ECREATE;
+    }
+    void commit(bool replace=true){
+        if(fclose(file.release())) throw E_EWRITE;
+        if(!MoveFileExW(temp.c_str(),dest.c_str(),MOVEFILE_WRITE_THROUGH|
+            (replace?MOVEFILE_REPLACE_EXISTING:0))) throw E_EWRITE;
+        temp.clear();
+    }
+    ~Transaction(){file.reset(); if(!temp.empty()) DeleteFileW(temp.c_str());}
+};
+struct Progress {
+    tProcessDataProc a{};
+    tProcessDataProcW w{};
+    void operator()(int n) const {
+        if((w && !w(nullptr,n)) || (a && !a(nullptr,n))) throw E_EABORTED;
+    }
+};
+thread_local Progress packProgress;
+#pragma pack(push,1)
+struct Header {BYTE type; DWORD packed,size,crc,stamp;};
+#pragma pack(pop)
+static_assert(sizeof(Header)==17);
+struct Archive {
+    wstring path,name;
+    File file;
+    int mode;
+    Progress progress;
+    Header h{};
+    BYTE attr{};
+    long long length,start,data,next=4;
+    WORD count{};
+    bool ready=false;
+    Archive(wstring p,int m):path(p),file(_wfopen(p.c_str(),L"rb"),fclose),mode(m){
+        if(!file) throw E_EOPEN;
+        length=_filelengthi64(_fileno(file.get()));
+        WORD id;
+        readBytes(file.get(),&id,2);
+        if(id!=0x4148) throw E_UNKNOWN_FORMAT;
+        readBytes(file.get(),&count,2);
+    }
+    string field(){
+        string s;
+        for(;;){
+            int c=getc(file.get());
+            if(!c) return s;
+            if(c<0 || s.size()>=1023) throw E_BAD_ARCHIVE;
+            s+=char(c);
+        }
+    }
+    bool advance(){
+        ready=false;
+        FILE* f=file.get();
+        while(next<length){
+            seek(f,start=next);
+            readBytes(f,&h,sizeof h);
+            auto dir=field();
+            auto leaf=field();
+            BYTE len,md[255]{};
+            readBytes(f,&len,1);
+            readBytes(f,md,len);
+            data=tell(f);
+            next=data+h.packed;
+            if(next>length) throw E_BAD_ARCHIVE;
+            if(h.type==255) continue;
+            if(!count--) throw E_BAD_ARCHIVE;
+            if((h.type>>4)!=2) throw E_NOT_SUPPORTED;
+            h.type&=15;
+            if(h.type>2 && h.type!=14 && h.type!=15) throw E_NOT_SUPPORTED;
+            if(h.type==0 && h.packed!=h.size) throw E_BAD_DATA;
+            replace(dir.begin(),dir.end(),char(255),'\\');
+            if(!dir.empty() && dir.back()!='\\') dir+='\\';
+            name=wide((dir+leaf).c_str());
+            validate(name);
+            attr=h.type==14?16:(len>=2 && md[0]==1?md[1]&39:32);
+            return ready=true;
+        }
+        if(count) throw E_BAD_ARCHIVE;
+        return false;
+    }
+};
+
+template<class T> HANDLE openArchive(T* d) try {
+    d->OpenResult=0;
+    return new Archive(wide(d->ArcName),d->OpenMode);
+} catch(int e){d->OpenResult=e;return nullptr;}
+  catch(...){d->OpenResult=E_NO_MEMORY;return nullptr;}
+
+template<class C,size_t N> void copyName(C (&buf)[N],const wstring& s){
+    auto put=[&](auto& value){
+        if(value.size()>=N) throw E_SMALL_BUF;
+        copy(value.begin(),value.end(),buf);
+        buf[value.size()]=0;
+    };
+    if constexpr(sizeof(C)==2) put(s);
+    else {auto a=narrow(s);put(a);}
+}
+template<class T> int header(Archive* a,T* out) try {
+    if(!a || !out) return E_EREAD;
+    if(!a->advance()) return E_END_ARCHIVE;
+    T t{};
+    copyName(t.FileName,a->name);
+    copyName(t.ArcName,a->path);
+    t.PackSize=a->h.packed;
+    t.UnpSize=a->h.size;
+    t.FileCRC=a->h.crc;
+    t.FileAttr=a->attr;
+    t.Method=a->h.type;
+    time_t ts=a->h.stamp;
+    tm local{};
+    if(!localtime_s(&local,&ts) && local.tm_year>=80)
+        t.FileTime=((unsigned(local.tm_year)-80)<<25)|((local.tm_mon+1)<<21)|
+            (local.tm_mday<<16)|(local.tm_hour<<11)|(local.tm_min<<5)|(local.tm_sec/2);
+    *out=t;
+    return 0;
+} FAIL
+
+wstring join(wstring dir,const wstring& leaf){
+    if(!dir.empty() && dir.back()!=L'\\' && dir.back()!=L'/') dir+=L'\\';
+    return dir+leaf;
+}
+template<class C> int process(Archive* a,int op,C* dir,C* name) try {
+    if(!a || !a->ready) return E_EREAD;
+    a->ready=false;
+    if(op==PK_SKIP || a->mode==PK_OM_LIST) return 0;
+    if(op!=PK_TEST && op!=PK_EXTRACT) return E_NOT_SUPPORTED;
+    if(a->h.type==15) return E_NOT_SUPPORTED;
+    unique_ptr<Transaction> dest;
+    if(op==PK_EXTRACT){
+        auto path=join(wide(dir),name?wide(name):a->name);
+        if(path.empty()) return E_ECREATE;
+        if(a->h.type==14) return CreateDirectoryW(path.c_str(),nullptr) ||
+            GetLastError()==ERROR_ALREADY_EXISTS?0:E_ECREATE;
+        dest=make_unique<Transaction>(path);
+    }
+    if(a->h.type==14) return 0;
+    auto engine=make_unique<HAEngine>();
+    engine->progress=a->progress;
+    seek(a->file.get(),a->data);
+    auto crc=engine->run(a->h.type,false,a->file.get(),dest?dest->file.get():nullptr,
+                         a->h.packed,a->h.size);
+    if(crc!=a->h.crc) return E_BAD_DATA;
+    if(dest){
+        ULARGE_INTEGER stamp{};
+        stamp.QuadPart=(11644473600ULL+a->h.stamp)*10000000;
+        FILETIME ft{stamp.LowPart,stamp.HighPart};
+        if(fflush(dest->file.get()) || !SetFileTime((HANDLE)_get_osfhandle(_fileno(dest->file.get())),nullptr,nullptr,&ft)) return E_EWRITE;
+        dest->commit();
+    }
+    return 0;
+} FAIL
+API HANDLE WINAPI OpenArchive(tOpenArchiveData* d) WCX_NAME(OpenArchive);
+API HANDLE WINAPI OpenArchive(tOpenArchiveData* d){return openArchive(d);}
+API HANDLE WINAPI OpenArchiveW(tOpenArchiveDataW* d) WCX_NAME(OpenArchiveW);
+API HANDLE WINAPI OpenArchiveW(tOpenArchiveDataW* d){return openArchive(d);}
+API int WINAPI ReadHeader(Archive* a,tHeaderData* h) WCX_NAME(ReadHeader);
+API int WINAPI ReadHeader(Archive* a,tHeaderData* h){return header(a,h);}
+API int WINAPI ReadHeaderEx(Archive* a,tHeaderDataEx* h) WCX_NAME(ReadHeaderEx);
+API int WINAPI ReadHeaderEx(Archive* a,tHeaderDataEx* h){return header(a,h);}
+API int WINAPI ReadHeaderExW(Archive* a,tHeaderDataExW* h) WCX_NAME(ReadHeaderExW);
+API int WINAPI ReadHeaderExW(Archive* a,tHeaderDataExW* h){return header(a,h);}
+API int WINAPI ProcessFile(Archive* a,int op,char* d,char* n) WCX_NAME(ProcessFile);
+API int WINAPI ProcessFile(Archive* a,int op,char* d,char* n){return process(a,op,d,n);}
+API int WINAPI ProcessFileW(Archive* a,int op,WCHAR* d,WCHAR* n) WCX_NAME(ProcessFileW);
+API int WINAPI ProcessFileW(Archive* a,int op,WCHAR* d,WCHAR* n){return process(a,op,d,n);}
+API int WINAPI CloseArchive(Archive* a) WCX_NAME(CloseArchive);
+API int WINAPI CloseArchive(Archive* a){delete a;return 0;}
+API BOOL WINAPI CanYouHandleThisFileW(WCHAR* p) WCX_NAME(CanYouHandleThisFileW);
+API BOOL WINAPI CanYouHandleThisFileW(WCHAR* p) try {
+    Archive a(wide(p),0);
+    return a.advance() || a.length==4;
+} catch(...){return FALSE;}
+API BOOL WINAPI CanYouHandleThisFile(char* p) WCX_NAME(CanYouHandleThisFile);
+API BOOL WINAPI CanYouHandleThisFile(char* p) try {
+    return CanYouHandleThisFileW(wide(p).data());
+} catch(...){return FALSE;}
+API void WINAPI SetChangeVolProc(HANDLE,tChangeVolProc) WCX_NAME(SetChangeVolProc);
+API void WINAPI SetChangeVolProc(HANDLE,tChangeVolProc){}
+API void WINAPI SetChangeVolProcW(HANDLE,tChangeVolProcW) WCX_NAME(SetChangeVolProcW);
+API void WINAPI SetChangeVolProcW(HANDLE,tChangeVolProcW){}
+Progress& callback(Archive* a){
+    return !a || a==INVALID_HANDLE_VALUE?packProgress:a->progress;
+}
+API void WINAPI SetProcessDataProc(Archive* a,tProcessDataProc cb) WCX_NAME(SetProcessDataProc);
+API void WINAPI SetProcessDataProc(Archive* a,tProcessDataProc cb){callback(a)={cb,nullptr};}
+API void WINAPI SetProcessDataProcW(Archive* a,tProcessDataProcW cb) WCX_NAME(SetProcessDataProcW);
+API void WINAPI SetProcessDataProcW(Archive* a,tProcessDataProcW cb){callback(a)={nullptr,cb};}
+API int WINAPI GetPackerCaps() WCX_NAME(GetPackerCaps);
+API int WINAPI GetPackerCaps(){
+    return PK_CAPS_NEW|PK_CAPS_MODIFY|PK_CAPS_MULTIPLE|PK_CAPS_DELETE|
+        PK_CAPS_OPTIONS|PK_CAPS_BY_CONTENT|PK_CAPS_SEARCHTEXT;
+}
+
+atomic<int> method{2};
+wstring ini;
+API void WINAPI PackSetDefaultParams(PackDefaultParamStruct* p) WCX_NAME(PackSetDefaultParams);
+API void WINAPI PackSetDefaultParams(PackDefaultParamStruct* p) try {
+    ini=wide(p->DefaultIniName);
+    int m=GetPrivateProfileIntW(L"HA20",L"Method",2,ini.c_str());
+    if(m>=0 && m<=2) method=m;
+} catch(...) {}
+INT_PTR CALLBACK settings(HWND w,UINT msg,WPARAM wp,LPARAM){
+    if(msg==WM_INITDIALOG){
+        CheckRadioButton(w,100,102,100+method.load());
+        return TRUE;
+    }
+    if(msg!=WM_COMMAND) return FALSE;
+    if(LOWORD(wp)==IDOK){
+        for(int i=0;i<3;i++) if(IsDlgButtonChecked(w,100+i)){
+            method=i;
+            wchar_t value[]={wchar_t('0'+i),0};
+            if(!ini.empty()) WritePrivateProfileStringW(L"HA20",L"Method",value,ini.c_str());
+        }
+    } else if(LOWORD(wp)!=IDCANCEL) return FALSE;
+    EndDialog(w,0);
+    return TRUE;
+}
+API void WINAPI ConfigurePacker(HWND parent,HINSTANCE module) WCX_NAME(ConfigurePacker);
+API void WINAPI ConfigurePacker(HWND parent,HINSTANCE module){
+    const int dialog = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_RUSSIAN ? 1 : 2;
+    DialogBoxW(module,MAKEINTRESOURCEW(dialog),parent,settings);
+}
+
+struct Item {
+    wstring path,name;
+    File held{nullptr,fclose};
+};
+void append(FILE* f,Item& item,int codec,bool moveSource){
+    auto split=item.name.rfind(L'\\');
+    string dir=split==wstring::npos?"":narrow(item.name.substr(0,split));
+    auto leaf=narrow(item.name.substr(split+1));
+    if(dir.find(char(255))!=string::npos || leaf.find(char(255))!=string::npos ||
+       dir.size()+leaf.size()>1022) throw E_BAD_DATA;
+    replace(dir.begin(),dir.end(),'\\',char(255));
+    // HA 0.999b creates directories only at explicit 0xFF boundaries.
+    if(!dir.empty()) dir.push_back(char(255));
+    WIN32_FILE_ATTRIBUTE_DATA info{};
+    if(!GetFileAttributesExW(item.path.c_str(),GetFileExInfoStandard,&info)) throw E_EOPEN;
+    bool folder=info.dwFileAttributes&16;
+    if(info.nFileSizeHigh && !folder) throw E_NOT_SUPPORTED;
+    Header h{};
+    h.size=folder?0:info.nFileSizeLow;
+    h.type=0x20|(folder?14:h.size?codec:0);
+    ULARGE_INTEGER stamp{};
+    stamp.LowPart=info.ftLastWriteTime.dwLowDateTime;
+    stamp.HighPart=info.ftLastWriteTime.dwHighDateTime;
+    h.stamp=DWORD(clamp<long long>(stamp.QuadPart/10000000LL-11644473600LL,0,0xffffffffLL));
+    auto pos=tell(f);
+    writeBytes(f,&h,sizeof h);
+    writeBytes(f,dir.c_str(),dir.size()+1);
+    writeBytes(f,leaf.c_str(),leaf.size()+1);
+    BYTE md[]={2,1,BYTE(info.dwFileAttributes&55)};
+    writeBytes(f,md,3);
+    if(folder) return;
+    File src(nullptr,fclose);
+    if(moveSource){
+        // Keep this exact file locked until the new archive has been verified and committed.
+        if(info.dwFileAttributes&FILE_ATTRIBUTE_REPARSE_POINT) throw E_NOT_SUPPORTED;
+        HANDLE handle=CreateFileW(item.path.c_str(),GENERIC_READ|DELETE,FILE_SHARE_READ,
+                                  nullptr,OPEN_EXISTING,0,nullptr);
+        if(handle==INVALID_HANDLE_VALUE) throw E_EOPEN;
+        int fd=_open_osfhandle((intptr_t)handle,_O_RDONLY|_O_BINARY);
+        if(fd<0){CloseHandle(handle);throw E_EOPEN;}
+        src.reset(_fdopen(fd,"rb"));
+        if(!src){_close(fd);throw E_EOPEN;}
+    } else src.reset(_wfsopen(item.path.c_str(),L"rb",_SH_DENYWR));
+    if(!src || _filelengthi64(_fileno(src.get()))!=h.size) throw E_EOPEN;
+    auto engine=make_unique<HAEngine>();
+    engine->progress=packProgress;
+    h.crc=engine->run(h.type&15,true,src.get(),f,h.size,0xffffffff);
+    if(moveSource) item.held=std::move(src);
+    h.packed=engine->produced;
+    auto end=tell(f);
+    seek(f,pos);
+    writeBytes(f,&h,sizeof h);
+    seek(f,end);
+}
+template<class C> int modify(C* archive,C* sub,C* root,C* list,int flags,bool remove) try {
+    if(flags&PK_PACK_ENCRYPT) return E_NOT_SUPPORTED;
+    if(!list || !*list) return E_NO_FILES;
+    wstring path=wide(archive);
+    vector<Item> items;
+    for(auto p=list;*p;p+=char_traits<C>::length(p)+1){
+        auto rel=wide(p);
+        if(rel.ends_with(L"\\*.*")) rel.resize(rel.size()-3);
+        bool folder=rel.back()=='\\';
+        if(!remove) validate(rel);
+        auto src=join(wide(root),rel);
+        if(folder) {rel.pop_back();src.pop_back();}
+        if(!remove && !(flags&PK_PACK_SAVE_PATHS)) rel.erase(0,rel.rfind(L'\\')+1);
+        auto name=join(wide(sub),rel);
+        validate(name);
+        if(folder && remove) name+=L'\\';
+        for(auto& prev:items) if(!_wcsicmp(prev.name.c_str(),name.c_str())) return E_BAD_DATA;
+        items.push_back({src,name});
+    }
+    bool exists=GetFileAttributesW(path.c_str())!=INVALID_FILE_ATTRIBUTES;
+    if(!exists && (remove || GetLastError()!=ERROR_FILE_NOT_FOUND)) return E_EOPEN;
+    Transaction tx(path);
+    auto f=tx.file.get();
+    writeBytes(f,"HA\0",4);
+    unsigned count=0;
+    bool matched=false;
+    if(exists){
+        Archive old(path,0);
+        while(old.advance()){
+            if(any_of(items.begin(),items.end(),[&](auto& i){
+                return !_wcsicmp(i.name.c_str(),old.name.c_str()) ||
+                  (i.name.back()=='\\' && (!_wcsnicmp(i.name.c_str(),old.name.c_str(),i.name.size()) ||
+                    !_wcsicmp(i.name.c_str(),(old.name+L'\\').c_str())));
+            })){matched=true;continue;}
+            ++count;
+            seek(old.file.get(),old.start);
+            for(auto left=old.next-old.start;left;){
+                char buf[32768];
+                size_t n=min<long long>(sizeof buf,left);
+                readBytes(old.file.get(),buf,n);
+                writeBytes(f,buf,n);
+                left-=n;
+            }
+        }
+    }
+    if(remove && !matched) return E_NO_FILES;
+    if(!remove){
+        int codec=method.load();
+        for(auto& item:items){
+            if(++count>65535) return E_TOO_MANY_FILES;
+            append(f,item,codec,flags&PK_PACK_MOVE_FILES);
+        }
+    }
+    seek(f,2);
+    writeBytes(f,&count,2);
+    if(flags&PK_PACK_MOVE_FILES){
+        if(fflush(f)) return E_EWRITE;
+        Archive verify(tx.temp,PK_OM_EXTRACT);
+        while(verify.advance()){
+            int status=process<WCHAR>(&verify,PK_TEST,nullptr,nullptr);
+            if(status) return status;
+        }
+    }
+    tx.commit(exists);
+    if(flags&PK_PACK_MOVE_FILES){
+        FILE_DISPOSITION_INFO disposition{TRUE};
+        for(auto& item:items) if(item.held){
+            HANDLE handle=(HANDLE)_get_osfhandle(_fileno(item.held.get()));
+            if(!SetFileInformationByHandle(handle,FileDispositionInfo,&disposition,sizeof disposition))
+                return E_EWRITE;
+            item.held.reset();
+        }
+        for(auto it=items.rbegin();it!=items.rend();++it)
+            if(GetFileAttributesW(it->path.c_str())==FILE_ATTRIBUTE_DIRECTORY)
+                RemoveDirectoryW(it->path.c_str());
+    }
+    return 0;
+} FAIL
+API int WINAPI PackFilesW(WCHAR* p,WCHAR* s,WCHAR* r,WCHAR* l,int f) WCX_NAME(PackFilesW);
+API int WINAPI PackFilesW(WCHAR* p,WCHAR* s,WCHAR* r,WCHAR* l,int f){return modify(p,s,r,l,f,false);}
+API int WINAPI PackFiles(char* p,char* s,char* r,char* l,int f) WCX_NAME(PackFiles);
+API int WINAPI PackFiles(char* p,char* s,char* r,char* l,int f){return modify(p,s,r,l,f,false);}
+API int WINAPI DeleteFilesW(WCHAR* p,WCHAR* l) WCX_NAME(DeleteFilesW);
+API int WINAPI DeleteFilesW(WCHAR* p,WCHAR* l){return modify<WCHAR>(p,nullptr,nullptr,l,0,true);}
+API int WINAPI DeleteFiles(char* p,char* l) WCX_NAME(DeleteFiles);
+API int WINAPI DeleteFiles(char* p,char* l){return modify<char>(p,nullptr,nullptr,l,0,true);}
+
