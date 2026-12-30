@@ -21,12 +21,12 @@
 <div><small>Total Commander &nbsp; / &nbsp; Архиватор</small>
 <h1>WCX-HA</h1>
 <p>Открывайте и создавайте архивы .ha в Total Commander. Ищите текст внутри архива, извлекайте отдельные файлы и обновляйте содержимое прямо в файловой панели.</p>
-<div class="actions"><a class="button" href="https://github.com/nr084/wcx-ha/releases/latest/download/wcx_HA_2.3.zip">↓ &nbsp;Скачать ZIP</a><a href="#methods">Методы сжатия ↓</a></div>
-<div class="spec">v2.3 &nbsp; · &nbsp; Windows x86 / x64 &nbsp; · &nbsp; <a href="https://github.com/nr084/wcx-ha/releases/latest/download/SHA256SUMS.txt">SHA-256</a></div></div>
+<div class="actions"><a class="button" href="https://github.com/nr084/wcx-ha/releases/latest/download/wcx_HA_2.4.zip">↓ &nbsp;Скачать ZIP</a><a href="#methods">Методы сжатия ↓</a></div>
+<div class="spec">v2.4 &nbsp; · &nbsp; Windows x86 / x64 &nbsp; · &nbsp; <a href="https://github.com/nr084/wcx-ha/releases/latest/download/SHA256SUMS.txt">SHA-256</a></div></div>
 <img src="stack.svg" alt="" width="460" height="400">
 </section>
 <section>
-<div><h2>Установка</h2><p>Откройте wcx_HA_2.3.zip в Total Commander и подтвердите установку. Если для HA уже назначен старый плагин, замените привязку.</p><p>Чтобы создать архив, выделите файлы, нажмите Alt+F5 и выберите HA. Для поиска текста включите поиск в архивах.</p></div>
+<div><h2>Установка</h2><p>Откройте wcx_HA_2.4.zip в Total Commander и подтвердите установку. Если для HA уже назначен старый плагин, замените привязку.</p><p>Чтобы создать архив, выделите файлы, нажмите Alt+F5 и выберите HA. Для поиска текста включите поиск в архивах.</p></div>
 <dl><div><dt><kbd>Enter</kbd></dt><dd>Открыть архив</dd></div>
 <div><dt><kbd>F5</kbd></dt><dd>Извлечь выбранные файлы</dd></div>
 <div><dt><kbd>Alt+F5</kbd></dt><dd>Создать архив</dd></div>
@@ -38,7 +38,11 @@
 <div><dt>ASC</dt><dd>Файлы разных типов. Словарный алгоритм находит повторяющиеся фрагменты.</dd></div>
 <div><dt>CPY</dt><dd>Фото JPEG, видео и готовые архивы. Сохраняет файлы без сжатия.</dd></div></dl>
 </section>
-<details id="limits"><summary>Совместимость и ограничения</summary><p>В архиве может быть до 65 535 записей. Размер каждого файла и его сжатого потока должен быть меньше 4 ГиБ. Для обновления нужно место под временную копию.</p><p>Пути Windows поддерживают Unicode. Имена в HA используют системную ANSI-кодировку и не могут содержать байт 0xFF. Шифрование, многотомные архивы и специальные записи Unix не поддерживаются.</p></details>
+<section id="encoding">
+<div><h2>Кодировка имён</h2><p>В настройках HA выберите кодировку, в которой создали архив, и откройте его заново. Выбор действует для чтения и записи всех архивов. HA не хранит сведения о кодировке. Перед обновлением архива проверьте, как отображаются имена.</p></div>
+<div><p>Для архивов предыдущей версии плагина на том же компьютере оставьте Windows ANSI. Для русских архивов DOS попробуйте DOS 866. Используйте UTF-8 только при поддержке этой кодировки другим архиватором.</p><p>Если имя нельзя представить точно или оно содержит байт 0xFF, упаковка останавливается. Исходный архив и файлы остаются на месте.</p></div>
+</section>
+<details id="limits"><summary>Совместимость и ограничения</summary><p>HA 0.999b при извлечении воспринимает байт 0xFF как разделитель пути. В Windows 1251 так кодируется строчная «я». Для нового архива с такими именами подойдёт DOS 866, где «я» занимает 0xEF, если получатель тоже выберет DOS 866.</p><p>В архиве может быть до 65 535 записей. Размер каждого файла и его сжатого потока должен быть меньше 4 ГиБ. Для обновления нужно место под временную копию.</p><p>Пути Windows поддерживают Unicode. Шифрование, многотомные архивы и специальные записи Unix не поддерживаются.</p></details>
 </main>
 <footer><span>WCX-HA © 2026 nr084</span><a href="https://github.com/nr084/wcx-ha/blob/main/LICENSE">GPL v2</a><a href="https://github.com/nr084/wcx-ha/issues">Сообщить об ошибке ↗</a><a href="https://nr084.github.io/wcx-observer/ru/">WCX-Observer ↗</a></footer>
 </body>

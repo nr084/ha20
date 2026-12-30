@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <process.h>
 #pragma pack(push,1)
 #include "wcx.h"
 #pragma pack(pop)
@@ -32,6 +33,20 @@ static int testThemes(HMODULE lib){
     for(int language:{1,2}){
         HWND w=CreateDialogParamW(lib,MAKEINTRESOURCEW(language),host,noop,0);
         CHECK(w);
+        CHECK(GetDlgItem(w,104));
+        for(int id:{100,101,102,105}){
+            HWND control=GetDlgItem(w,id);
+            RECT area{},text{};
+            wchar_t label[128]{};
+            CHECK(GetClientRect(control,&area) && GetWindowTextW(control,label,128));
+            HDC dc=GetDC(control);
+            auto prev=SelectObject(dc,(HFONT)SendMessageW(control,WM_GETFONT,0,0));
+            DrawTextW(dc,label,-1,&text,DT_CALCRECT|DT_SINGLELINE);
+            CHECK(text.right+(id==105?0:MulDiv(24,GetDeviceCaps(dc,LOGPIXELSY),96))<=area.right);
+            CHECK(text.bottom<=area.bottom);
+            SelectObject(dc,prev);
+            ReleaseDC(control,dc);
+        }
         theme::Dialog style{host};
         CheckRadioButton(w,100,102,101);
         for(int dark:{0,1,0,1}){
@@ -62,7 +77,40 @@ static int testThemes(HMODULE lib){
 }
 
 int WINAPI cancel(WCHAR*,int){return 0;}
-int main(){
+// Exercise the real WCX dialog in this test thread only.
+static bool dialogOK;
+static int dialogAction;
+static BOOL CALLBACK findSettings(HWND w,LPARAM target){
+    if(!GetDlgItem(w,104)) return TRUE;
+    *reinterpret_cast<HWND*>(target)=w;
+    return FALSE;
+}
+static void CALLBACK chooseEncoding(HWND,UINT,UINT_PTR timer,DWORD){
+    HWND dialog=nullptr;
+    EnumThreadWindows(GetCurrentThreadId(),findSettings,(LPARAM)&dialog);
+    HWND box=GetDlgItem(dialog,104);
+    if(!box) return;
+    KillTimer(nullptr,timer);
+    auto current=SendMessageW(box,CB_GETCURSEL,0,0);
+    UINT expected=dialogAction==IDOK?1251:866;
+    UINT choice=dialogAction==IDOK?866:1251;
+    auto rows=SendMessageW(box,CB_GETCOUNT,0,0);
+    for(int row=0;row<rows;++row){
+        if(SendMessageW(box,CB_GETITEMDATA,row,0)!=choice) continue;
+        dialogOK=rows==8 && SendMessageW(box,CB_GETITEMDATA,current,0)==expected &&
+                 SendMessageW(box,CB_SETCURSEL,row,0)==row;
+    }
+    SendMessageW(dialog,WM_COMMAND,dialogAction,0);
+}
+static std::string contents(const wchar_t* path){
+    FILE* f=_wfopen(path,L"rb");
+    if(!f) return {};
+    std::string data;
+    for(int ch;(ch=getc(f))!=EOF;) data+=char(ch);
+    fclose(f);
+    return data;
+}
+int main(int argc,char** argv){
     auto lib=LoadLibraryW(sizeof(void*)==8?L"HA.wcx64":L"HA.wcx");
     CHECK(lib);
     CHECK(!testThemes(lib));
@@ -82,6 +130,7 @@ int main(){
     GET(PackFilesW,int,const WCHAR*,const WCHAR*,const WCHAR*,const WCHAR*,int);
     GET(DeleteFilesW,int,const WCHAR*,const WCHAR*);
     GET(PackSetDefaultParams,void,PackDefaultParamStruct*);
+    GET(ConfigurePacker,void,HWND,HINSTANCE);
     GET(SetProcessDataProcW,void,HANDLE,tProcessDataProcW);
     CHECK(FindResourceW(lib,MAKEINTRESOURCEW(1),MAKEINTRESOURCEW(5)));
     CHECK(FindResourceW(lib,MAKEINTRESOURCEW(2),MAKEINTRESOURCEW(5)));
@@ -202,6 +251,125 @@ int main(){
             file=_wfopen(path,L"r+b");CHECK(file);
             fseek(file,offset,0);putc(byte,file);fclose(file);
         }
+    }
+    auto configure=[&](const char* page,const char* method="0"){
+        WritePrivateProfileStringA("HA20","CodePage",page,cfg.DefaultIniName);
+        WritePrivateProfileStringA("HA20","Method",method,cfg.DefaultIniName);
+        PackSetDefaultParams(&cfg);
+    };
+    const auto original=contents(L"copy.bin");
+    CHECK(original.size()==200003);
+    CHECK(CopyFileW(L"copy.bin",L"я.txt",TRUE));
+    CHECK(CopyFileW(L"copy.bin",L"東京🌍.txt",TRUE));
+    DeleteFileW(path);
+    configure("866");
+    CHECK(!PackFilesW(path,L"я",L".",L"я.txt\0",2));
+    auto raw=contents(path);
+    CHECK(raw.substr(21,9)==std::string("\xef\xff\0\xef.txt\0",9));
+    reader=OpenArchiveW(&d);
+    configure("1251");
+    CHECK(reader && !ReadHeaderExW(reader,&h) && !wcscmp(h.FileName,L"я\\я.txt"));
+    CHECK(!ProcessFileW(reader,PK_EXTRACT,nullptr,L"out.bin"));
+    CloseArchive(reader);
+    CHECK(contents(L"out.bin")==original);
+    CHECK(PackFilesW(path,nullptr,L".",L"я.txt\0",3)==E_BAD_DATA);
+    CHECK(PackFilesW(path,L"я",L".",L"copy.bin\0",2)==E_BAD_DATA);
+    CHECK(PackFilesW(path,nullptr,L".",L"東京🌍.txt\0",3)==E_BAD_DATA);
+    CHECK(contents(path)==raw && contents(L"я.txt")==original && contents(L"東京🌍.txt")==original);
+    configure("65001");
+    reader=OpenArchiveW(&d);
+    CHECK(reader && ReadHeaderExW(reader,&h)==E_BAD_DATA);
+    CloseArchive(reader);
+    configure("866");
+    CHECK(!PackFilesW(path,nullptr,L".",L"copy.bin\0",2));
+    CHECK(contents(path).substr(4,raw.size()-4)==raw.substr(4));
+    CHECK(!DeleteFilesW(path,L"Я\\Я.TXT\0"));
+    reader=OpenArchiveW(&d);
+    CHECK(reader && !ReadHeaderExW(reader,&h) && !wcscmp(h.FileName,L"copy.bin"));
+    CHECK(ReadHeaderExW(reader,&h)==E_END_ARCHIVE);
+    CloseArchive(reader);
+    configure("65001");
+    DeleteFileW(path);
+    CHECK(!PackFilesW(path,L"я",L".",L"東京🌍.txt\0",2));
+    reader=OpenArchiveW(&d);
+    CHECK(reader && !ReadHeaderExW(reader,&h) && !wcscmp(h.FileName,L"я\\東京🌍.txt"));
+    CHECK(!ProcessFileW(reader,PK_EXTRACT,nullptr,L"out.bin"));
+    CloseArchive(reader);
+    CHECK(contents(L"out.bin")==original);
+    for(auto page:{"437","850","1252","1","0","99999"}){
+        configure(page);
+        DeleteFileW(path);
+        bool fixed=atoi(page)>1 && atoi(page)!=99999;
+        auto prefix=fixed?L"é":L"ascii";
+        CHECK(!PackFilesW(path,prefix,L".",L"copy.bin\0",2));
+        if(fixed){
+            auto bytes=contents(path);
+            CHECK(bytes.size()>23 && (unsigned char)bytes[21]==(atoi(page)==1252?0xe9:0x82));
+            CHECK((unsigned char)bytes[22]==0xff && !bytes[23]);
+        }
+        reader=OpenArchiveW(&d);
+        CHECK(reader && !ReadHeaderExW(reader,&h));
+        CHECK(std::wstring(h.FileName)==std::wstring(prefix)+L"\\copy.bin");
+        CHECK(!ProcessFileW(reader,PK_TEST,nullptr,nullptr));
+        CloseArchive(reader);
+    }
+    configure("866");
+    CHECK(PackFilesW(path,nullptr,L".",L"я.txt\0Я.TXT\0",2)==E_BAD_DATA);
+    for(auto bad:{"a\\bc","NUL.","a:b.","a/bc"}){
+        file=_wfopen(path,L"wb");CHECK(file);
+        fwrite(fixture,1,sizeof fixture,file);
+        fseek(file,22,SEEK_SET);fwrite(bad,1,4,file);fclose(file);
+        reader=OpenArchiveW(&d);
+        CHECK(reader && ReadHeaderExW(reader,&h)==E_BAD_DATA);
+        CloseArchive(reader);
+    }
+    CHECK(CreateDirectoryW(L"folder",nullptr));
+    DeleteFileW(path);
+    CHECK(!PackFilesW(path,nullptr,L".",L"folder\\\0",2));
+    reader=OpenArchiveW(&d);
+    CHECK(reader && !ReadHeaderExW(reader,&h) && h.Method==14);
+    CHECK(ProcessFileW(reader,PK_EXTRACT,nullptr,L"copy.bin")==E_ECREATE);
+    CloseArchive(reader);
+    puts("Name conversion, preservation and directory tests OK");
+    if(argc==2 && !strcmp(argv[1],"--interop")){
+        configure("1251");
+        for(int action:{IDOK,IDCANCEL}){
+            dialogOK=false;
+            dialogAction=action;
+            CHECK(SetTimer(nullptr,0,30,chooseEncoding));
+            ConfigurePacker(nullptr,lib);
+            CHECK(dialogOK && GetPrivateProfileIntA("HA20","CodePage",0,cfg.DefaultIniName)==866);
+        }
+        puts("Settings OK and Cancel passed");
+        const wchar_t* nested=GetACP()==1251?L"тест\\мир.txt":L"test\\file.txt";
+        CHECK(CreateDirectoryW(GetACP()==1251?L"тест":L"test",nullptr));
+        std::string payload;
+        for(int i=0;i<1000;++i) payload+="Total Commander HA archive 0123456789\r\n";
+        file=_wfopen(nested,L"wb");CHECK(file);
+        CHECK(fwrite(payload.data(),1,payload.size(),file)==payload.size());
+        fclose(file);
+        WCHAR ref[]=L"ref.ha";
+        tOpenArchiveDataW external{ref,PK_OM_EXTRACT};
+        for(int m=0;m<3;++m){
+            configure("0",std::to_string(m).c_str());
+            const wchar_t* exe=L".\\reference.exe";
+            std::wstring cmd=L"aq"+std::to_wstring(m);
+            CHECK(!_wspawnl(_P_WAIT,exe,exe,cmd.c_str(),ref,nested,(wchar_t*)nullptr));
+            reader=OpenArchiveW(&external);
+            CHECK(reader && !ReadHeaderExW(reader,&h) && h.Method==m && !wcscmp(h.FileName,nested));
+            CHECK(!ProcessFileW(reader,PK_EXTRACT,nullptr,L"from-ha.bin"));
+            CloseArchive(reader);
+            CHECK(contents(L"from-ha.bin")==payload && DeleteFileW(L"from-ha.bin"));
+            CHECK(DeleteFileW(ref));
+            std::wstring list=nested;
+            list.push_back(0);
+            CHECK(!PackFilesW(ref,nullptr,L".",list.c_str(),PK_PACK_SAVE_PATHS));
+            CHECK(DeleteFileW(nested));
+            CHECK(!_wspawnl(_P_WAIT,exe,exe,L"xqy",ref,(wchar_t*)nullptr));
+            CHECK(contents(nested)==payload);
+            CHECK(DeleteFileW(ref));
+        }
+        printf("HA 0.999b interoperability OK, ACP %u\n",GetACP());
     }
     puts("PASS");
 }

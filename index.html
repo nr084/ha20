@@ -21,12 +21,12 @@
 <div><small>Total Commander &nbsp; / &nbsp; Packer plugin</small>
 <h1>WCX-HA</h1>
 <p>Open and create .ha archives in Total Commander. Search inside an archive, extract individual files or update its contents from the file panel.</p>
-<div class="actions"><a class="button" href="https://github.com/nr084/wcx-ha/releases/latest/download/wcx_HA_2.3.zip">↓ &nbsp;Download ZIP</a><a href="#methods">Compression methods ↓</a></div>
-<div class="spec">v2.3 &nbsp; · &nbsp; Windows x86 / x64 &nbsp; · &nbsp; <a href="https://github.com/nr084/wcx-ha/releases/latest/download/SHA256SUMS.txt">SHA-256</a></div></div>
+<div class="actions"><a class="button" href="https://github.com/nr084/wcx-ha/releases/latest/download/wcx_HA_2.4.zip">↓ &nbsp;Download ZIP</a><a href="#methods">Compression methods ↓</a></div>
+<div class="spec">v2.4 &nbsp; · &nbsp; Windows x86 / x64 &nbsp; · &nbsp; <a href="https://github.com/nr084/wcx-ha/releases/latest/download/SHA256SUMS.txt">SHA-256</a></div></div>
 <img src="stack.svg" alt="" width="460" height="400">
 </section>
 <section>
-<div><h2>Getting started</h2><p>Open wcx_HA_2.3.zip in Total Commander and confirm installation. If an older plugin handles HA files, replace its association.</p><p>To pack files, select them, press Alt+F5 and choose HA. For text search, enable “Search archives” in the search dialog.</p></div>
+<div><h2>Getting started</h2><p>Open wcx_HA_2.4.zip in Total Commander and confirm installation. If an older plugin handles HA files, replace its association.</p><p>To pack files, select them, press Alt+F5 and choose HA. For text search, enable “Search archives” in the search dialog.</p></div>
 <dl><div><dt><kbd>Enter</kbd></dt><dd>Browse an archive</dd></div>
 <div><dt><kbd>F5</kbd></dt><dd>Extract selected files</dd></div>
 <div><dt><kbd>Alt+F5</kbd></dt><dd>Create an archive</dd></div>
@@ -38,7 +38,11 @@
 <div><dt>ASC</dt><dd>Mixed files. Dictionary compression looks for repeated sequences.</dd></div>
 <div><dt>CPY</dt><dd>JPEG, video and other archives. Stores files without compression.</dd></div></dl>
 </section>
-<details id="limits"><summary>Compatibility and limits</summary><p>An archive holds up to 65,535 entries. Each file and its compressed stream must be smaller than 4 GiB. Updates require space for a temporary copy.</p><p>Windows paths support Unicode. Names inside HA use the system ANSI code page and cannot contain byte 0xFF. Encryption, split archives and special Unix entries are unsupported.</p></details>
+<section id="encoding">
+<div><h2>File name encoding</h2><p>In HA settings, choose the encoding used when the archive was created, then reopen it. The choice applies to all archives for both reading and writing. HA does not record the encoding. Check the names before updating an archive.</p></div>
+<div><p>Keep Windows ANSI for archives made with the previous plugin on the same system. Try DOS 866 for Russian DOS archives. Use UTF-8 only if the other reader expects it.</p><p>Packing stops if a name cannot be represented exactly or would contain 0xFF. The original archive and source files stay intact.</p></div>
+</section>
+<details id="limits"><summary>Compatibility and limits</summary><p>HA 0.999b treats byte 0xFF as a path separator during extraction. In Windows 1251 this byte represents lowercase “я”. For a new Russian archive, DOS 866 can store “я” as 0xEF if the recipient also uses DOS 866.</p><p>An archive holds up to 65,535 entries. Each file and its compressed stream must be smaller than 4 GiB. Updates require space for a temporary copy.</p><p>Windows paths support Unicode. Encryption, multi-volume archives and special Unix entries are unsupported.</p></details>
 </main>
 <footer><span>WCX-HA © 2026 nr084</span><a href="https://github.com/nr084/wcx-ha/blob/main/LICENSE">GPL v2</a><a href="https://github.com/nr084/wcx-ha/issues">Report an issue ↗</a><a href="https://nr084.github.io/wcx-observer/">WCX-Observer ↗</a></footer>
 </body>

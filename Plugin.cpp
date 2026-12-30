@@ -1,4 +1,4 @@
-// WCX-HA 2.3 • © nr084, 30.12.2026 • GPL-2.0
+// WCX-HA 2.4 • © nr084, 30.12.2026 • GPL-2.0
 #define NOMINMAX
 #include <windows.h>
 #include <io.h>
@@ -26,22 +26,24 @@ using namespace std;
 #define FAIL catch(int e){return e;} catch(...){return E_NO_MEMORY;}
 
 wstring wide(const wchar_t* s){return s?s:L"";}
-wstring wide(const char* s){
+wstring decode(const char* s,UINT cp){
     if(!s || !*s) return {};
-    int n=MultiByteToWideChar(CP_ACP,MB_ERR_INVALID_CHARS,s,-1,nullptr,0);
+    int n=MultiByteToWideChar(cp,MB_ERR_INVALID_CHARS,s,-1,nullptr,0);
     if(!n) throw E_BAD_DATA;
     wstring r(n,0);
-    MultiByteToWideChar(CP_ACP,MB_ERR_INVALID_CHARS,s,-1,r.data(),n);
+    if(MultiByteToWideChar(cp,MB_ERR_INVALID_CHARS,s,-1,r.data(),n)!=n) throw E_BAD_DATA;
     r.pop_back();
     return r;
 }
-string narrow(const wstring& s){
-    int n=WideCharToMultiByte(CP_ACP,0,s.c_str(),-1,nullptr,0,nullptr,nullptr);
+wstring wide(const char* s){return decode(s,GetACP());}
+string narrow(const wstring& s,UINT cp=GetACP()){
+    DWORD flags=cp==CP_UTF8 || cp==54936?WC_ERR_INVALID_CHARS:WC_NO_BEST_FIT_CHARS;
+    int n=WideCharToMultiByte(cp,flags,s.c_str(),-1,nullptr,0,nullptr,nullptr);
     if(!n) throw E_BAD_DATA;
     string r(n,0);
-    WideCharToMultiByte(CP_ACP,0,s.c_str(),-1,r.data(),n,nullptr,nullptr);
+    if(WideCharToMultiByte(cp,flags,s.c_str(),-1,r.data(),n,nullptr,nullptr)!=n) throw E_BAD_DATA;
     r.pop_back();
-    if(wide(r.c_str())!=s) throw E_BAD_DATA;
+    if(decode(r.c_str(),cp)!=s) throw E_BAD_DATA;
     return r;
 }
 void validate(const wstring& path){
@@ -60,6 +62,54 @@ void validate(const wstring& path){
         if(end==wstring::npos) break;
         i=end+1;
     }
+}
+// HA v2 carries no code-page tag. Never guess from a particular entry.
+struct Encoding { UINT id; const wchar_t* label; };
+constexpr Encoding pages[]={
+    {CP_ACP,L"Windows ANSI"}, {CP_OEMCP,L"DOS OEM"},
+    {866,L"DOS 866"}, {1251,L"Windows 1251"}, {437,L"DOS 437"},
+    {850,L"DOS 850"}, {1252,L"Windows 1252"}, {CP_UTF8,L"UTF-8"}
+};
+atomic<UINT> namePage{CP_ACP};
+UINT archivePage(){
+    UINT cp=namePage.load();
+    return cp==CP_ACP?GetACP():cp==CP_OEMCP?GetOEMCP():cp;
+}
+constexpr char boundary=char(0xff);
+struct StoredName {
+    string dir,leaf;
+    StoredName(const wstring& path,UINT cp){
+        // Split before encoding. A DBCS trail byte may equal 0x5c.
+        for(size_t start=0;;){
+            auto end=path.find(L'\\',start);
+            auto part=narrow(path.substr(start,end-start),cp);
+            if(part.empty() || part.find(boundary)!=string::npos) throw E_BAD_DATA;
+            if(end==wstring::npos){leaf=std::move(part);break;}
+            dir+=part;
+            dir+=boundary;
+            start=end+1;
+        }
+        if(dir.size()>1023 || leaf.size()>1023) throw E_BAD_DATA;
+    }
+};
+wstring readName(const string& dir,const string& leaf,UINT cp){
+    auto component=[cp](const string& bytes){
+        auto value=decode(bytes.c_str(),cp);
+        if(value.empty() || value.find(L'\\')!=wstring::npos || narrow(value,cp)!=bytes)
+            throw E_BAD_DATA;
+        return value;
+    };
+    wstring result;
+    for(size_t start=0;start<dir.size();){
+        auto end=dir.find(boundary,start);
+        result+=component(dir.substr(start,end-start));
+        result+=L'\\';
+        if(end==string::npos) break;
+        start=end+1;
+    }
+    result+=component(leaf);
+    validate(result);
+    return result;
 }
 using File=unique_ptr<FILE,decltype(&fclose)>;
 void seek(FILE* f,long long offset){if(_fseeki64(f,offset,SEEK_SET)) throw E_EREAD;}
@@ -112,7 +162,8 @@ struct Archive {
     long long length,start,data,next=4;
     WORD count{};
     bool ready=false;
-    Archive(wstring p,int m):path(p),file(_wfopen(p.c_str(),L"rb"),fclose),mode(m){
+    const UINT cp;
+    Archive(wstring p,int m,UINT page=archivePage()):path(p),file(_wfopen(p.c_str(),L"rb"),fclose),mode(m),cp(page){
         if(!file) throw E_EOPEN;
         length=_filelengthi64(_fileno(file.get()));
         WORD id;
@@ -144,15 +195,14 @@ struct Archive {
             next=data+h.packed;
             if(next>length) throw E_BAD_ARCHIVE;
             if(h.type==255) continue;
-            if(!count--) throw E_BAD_ARCHIVE;
+            if(!count) throw E_BAD_ARCHIVE;
+            --count;
             if((h.type>>4)!=2) throw E_NOT_SUPPORTED;
             h.type&=15;
             if(h.type>2 && h.type!=14 && h.type!=15) throw E_NOT_SUPPORTED;
             if(h.type==0 && h.packed!=h.size) throw E_BAD_DATA;
-            replace(dir.begin(),dir.end(),char(255),'\\');
-            if(!dir.empty() && dir.back()!='\\') dir+='\\';
-            name=wide((dir+leaf).c_str());
-            validate(name);
+            if(h.type==14 && (h.packed || h.size)) throw E_BAD_DATA;
+            name=readName(dir,leaf,cp);
             attr=h.type==14?16:(len>=2 && md[0]==1?md[1]&39:32);
             return ready=true;
         }
@@ -210,8 +260,12 @@ template<class C> int process(Archive* a,int op,C* dir,C* name) try {
     if(op==PK_EXTRACT){
         auto path=join(wide(dir),name?wide(name):a->name);
         if(path.empty()) return E_ECREATE;
-        if(a->h.type==14) return CreateDirectoryW(path.c_str(),nullptr) ||
-            GetLastError()==ERROR_ALREADY_EXISTS?0:E_ECREATE;
+        if(a->h.type==14){
+            if(CreateDirectoryW(path.c_str(),nullptr)) return 0;
+            if(GetLastError()!=ERROR_ALREADY_EXISTS) return E_ECREATE;
+            auto attr=GetFileAttributesW(path.c_str());
+            return attr!=INVALID_FILE_ATTRIBUTES && (attr&FILE_ATTRIBUTE_DIRECTORY)?0:E_ECREATE;
+        }
         dest=make_unique<Transaction>(path);
     }
     if(a->h.type==14) return 0;
@@ -278,13 +332,27 @@ API void WINAPI PackSetDefaultParams(PackDefaultParamStruct* p) WCX_NAME(PackSet
 API void WINAPI PackSetDefaultParams(PackDefaultParamStruct* p) try {
     ini=wide(p->DefaultIniName);
     int m=GetPrivateProfileIntW(L"HA20",L"Method",2,ini.c_str());
-    if(m>=0 && m<=2) method=m;
+    method=m>=0 && m<=2?m:2;
+    UINT cp=GetPrivateProfileIntW(L"HA20",L"CodePage",CP_ACP,ini.c_str());
+    namePage=any_of(begin(pages),end(pages),[cp](auto page){return page.id==cp;})?cp:CP_ACP;
 } catch(...) {}
 INT_PTR CALLBACK settings(HWND w,UINT msg,WPARAM wp,LPARAM lp){
     if(msg==WM_INITDIALOG){
         SetWindowLongPtrW(w,DWLP_USER,lp);
         reinterpret_cast<theme::Dialog*>(lp)->refresh(w,true);
         CheckRadioButton(w,100,102,100+method.load());
+        HWND box=GetDlgItem(w,104);
+        for(auto [cp,label]:pages){
+            wchar_t systemLabel[64]{};
+            if(cp==CP_ACP || cp==CP_OEMCP){
+                swprintf(systemLabel,size(systemLabel),L"%ls (%u)",label,cp==CP_ACP?GetACP():GetOEMCP());
+                label=systemLabel;
+            }
+            auto row=SendMessageW(box,CB_ADDSTRING,0,(LPARAM)label);
+            if(row<0) continue;
+            SendMessageW(box,CB_SETITEMDATA,row,cp);
+            if(cp==namePage.load()) SendMessageW(box,CB_SETCURSEL,row,0);
+        }
         return TRUE;
     }
     auto style=reinterpret_cast<theme::Dialog*>(GetWindowLongPtrW(w,DWLP_USER));
@@ -296,6 +364,14 @@ INT_PTR CALLBACK settings(HWND w,UINT msg,WPARAM wp,LPARAM lp){
     }
     if(msg!=WM_COMMAND) return FALSE;
     if(LOWORD(wp)==IDOK){
+        auto row=SendDlgItemMessageW(w,104,CB_GETCURSEL,0,0);
+        if(row!=CB_ERR){
+            UINT cp=UINT(SendDlgItemMessageW(w,104,CB_GETITEMDATA,row,0));
+            namePage=cp;
+            wchar_t value[12]{};
+            swprintf(value,size(value),L"%u",cp);
+            if(!ini.empty()) WritePrivateProfileStringW(L"HA20",L"CodePage",value,ini.c_str());
+        }
         for(int i=0;i<3;i++) if(IsDlgButtonChecked(w,100+i)){
             method=i;
             wchar_t value[]={wchar_t('0'+i),0};
@@ -318,7 +394,7 @@ struct Item {
 };
 struct NameLess {
     bool operator()(const wstring& a,const wstring& b) const {
-        return _wcsicmp(a.c_str(),b.c_str())<0;
+        return CompareStringOrdinal(a.c_str(),-1,b.c_str(),-1,TRUE)==CSTR_LESS_THAN;
     }
 };
 struct Selection {
@@ -335,15 +411,8 @@ struct Selection {
         return false;
     }
 };
-void append(FILE* f,Item& item,int codec,bool moveSource){
-    auto split=item.name.rfind(L'\\');
-    string dir=split==wstring::npos?"":narrow(item.name.substr(0,split));
-    auto leaf=narrow(item.name.substr(split+1));
-    if(dir.find(char(255))!=string::npos || leaf.find(char(255))!=string::npos ||
-       dir.size()+leaf.size()>1022) throw E_BAD_DATA;
-    replace(dir.begin(),dir.end(),'\\',char(255));
-    // HA 0.999b creates directories only at explicit 0xFF boundaries.
-    if(!dir.empty()) dir.push_back(char(255));
+void append(FILE* f,Item& item,int codec,bool moveSource,UINT cp){
+    StoredName stored(item.name,cp);
     WIN32_FILE_ATTRIBUTE_DATA info{};
     if(!GetFileAttributesExW(item.path.c_str(),GetFileExInfoStandard,&info)) throw E_EOPEN;
     bool folder=info.dwFileAttributes&16;
@@ -357,8 +426,8 @@ void append(FILE* f,Item& item,int codec,bool moveSource){
     h.stamp=DWORD(clamp<long long>(stamp.QuadPart/10000000LL-11644473600LL,0,0xffffffffLL));
     auto pos=tell(f);
     writeBytes(f,&h,sizeof h);
-    writeBytes(f,dir.c_str(),dir.size()+1);
-    writeBytes(f,leaf.c_str(),leaf.size()+1);
+    writeBytes(f,stored.dir.c_str(),stored.dir.size()+1);
+    writeBytes(f,stored.leaf.c_str(),stored.leaf.size()+1);
     BYTE md[]={2,1,BYTE(info.dwFileAttributes&55)};
     writeBytes(f,md,3);
     if(folder) return;
@@ -389,6 +458,7 @@ template<class C> int modify(C* archive,C* sub,C* root,C* list,int flags,bool re
     if(flags&PK_PACK_ENCRYPT) return E_NOT_SUPPORTED;
     if(!list || !*list) return E_NO_FILES;
     wstring path=wide(archive);
+    const UINT cp=archivePage();
     vector<Item> items;
     Selection selection;
     for(auto p=list;*p;p+=char_traits<C>::length(p)+1){
@@ -412,7 +482,7 @@ template<class C> int modify(C* archive,C* sub,C* root,C* list,int flags,bool re
     unsigned count=0;
     bool matched=false;
     if(exists){
-        Archive old(path,0);
+        Archive old(path,0,cp);
         while(old.advance()){
             if(selection.matches(old.name)){matched=true;continue;}
             ++count;
@@ -431,14 +501,14 @@ template<class C> int modify(C* archive,C* sub,C* root,C* list,int flags,bool re
         int codec=method.load();
         for(auto& item:items){
             if(++count>65535) return E_TOO_MANY_FILES;
-            append(f,item,codec,flags&PK_PACK_MOVE_FILES);
+            append(f,item,codec,flags&PK_PACK_MOVE_FILES,cp);
         }
     }
     seek(f,2);
     writeBytes(f,&count,2);
     if(flags&PK_PACK_MOVE_FILES){
         if(fflush(f)) return E_EWRITE;
-        Archive verify(tx.temp,PK_OM_EXTRACT);
+        Archive verify(tx.temp,PK_OM_EXTRACT,cp);
         while(verify.advance()){
             int status=process<WCHAR>(&verify,PK_TEST,nullptr,nullptr);
             if(status) return status;

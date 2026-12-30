@@ -1,4 +1,4 @@
-// WCX-HA 2.3 • © nr084, 30.12.2026 • GPL-2.0
+// WCX-HA 2.4 • © nr084, 30.12.2026 • GPL-2.0
 #pragma once
 #include <windows.h>
 #include <initializer_list>
@@ -159,7 +159,8 @@ struct Dialog {
         RedrawWindow(w,nullptr,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN|RDW_FRAME);
     }
     INT_PTR colors(UINT msg,WPARAM wp) const{
-        if(!dark || (msg!=WM_CTLCOLORDLG && msg!=WM_CTLCOLORSTATIC && msg!=WM_CTLCOLORBTN)) return 0;
+        if(!dark || (msg!=WM_CTLCOLORDLG && msg!=WM_CTLCOLORSTATIC &&
+                     msg!=WM_CTLCOLORBTN && msg!=WM_CTLCOLORLISTBOX)) return 0;
         HDC dc=(HDC)wp;
         SetBkColor(dc,surface);
         SetTextColor(dc,muted);
