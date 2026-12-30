@@ -1,4 +1,4 @@
-// HA 2.2 • © nr084, 29.12.2026 • GPL-2.0
+// WCX-HA 2.3 • © nr084, 30.12.2026 • GPL-2.0
 #pragma once
 #include <windows.h>
 #include <initializer_list>

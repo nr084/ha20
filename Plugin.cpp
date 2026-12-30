@@ -1,4 +1,4 @@
-// HA 2.2 • © nr084, 29.12.2026 • GPL-2.0
+// WCX-HA 2.3 • © nr084, 30.12.2026 • GPL-2.0
 #define NOMINMAX
 #include <windows.h>
 #include <io.h>
@@ -6,6 +6,7 @@
 #include <share.h>
 #include <string>
 #include <vector>
+#include <set>
 #include <memory>
 #include <algorithm>
 #include <atomic>
@@ -315,6 +316,25 @@ struct Item {
     wstring path,name;
     File held{nullptr,fclose};
 };
+struct NameLess {
+    bool operator()(const wstring& a,const wstring& b) const {
+        return _wcsicmp(a.c_str(),b.c_str())<0;
+    }
+};
+struct Selection {
+    set<wstring,NameLess> names,trees;
+    void add(const wstring& name,bool tree){
+        if(!(tree?trees:names).insert(name).second) throw E_BAD_DATA;
+    }
+    bool matches(const wstring& name) const {
+        if(names.contains(name)) return true;
+        if(trees.empty()) return false;
+        if(trees.contains(name)) return true;
+        for(auto pos=name.find(L'\\');pos!=wstring::npos;pos=name.find(L'\\',pos+1))
+            if(trees.contains(name.substr(0,pos))) return true;
+        return false;
+    }
+};
 void append(FILE* f,Item& item,int codec,bool moveSource){
     auto split=item.name.rfind(L'\\');
     string dir=split==wstring::npos?"":narrow(item.name.substr(0,split));
@@ -370,6 +390,7 @@ template<class C> int modify(C* archive,C* sub,C* root,C* list,int flags,bool re
     if(!list || !*list) return E_NO_FILES;
     wstring path=wide(archive);
     vector<Item> items;
+    Selection selection;
     for(auto p=list;*p;p+=char_traits<C>::length(p)+1){
         auto rel=wide(p);
         if(rel.ends_with(L"\\*.*")) rel.resize(rel.size()-3);
@@ -380,8 +401,7 @@ template<class C> int modify(C* archive,C* sub,C* root,C* list,int flags,bool re
         if(!remove && !(flags&PK_PACK_SAVE_PATHS)) rel.erase(0,rel.rfind(L'\\')+1);
         auto name=join(wide(sub),rel);
         validate(name);
-        if(folder && remove) name+=L'\\';
-        for(auto& prev:items) if(!_wcsicmp(prev.name.c_str(),name.c_str())) return E_BAD_DATA;
+        selection.add(name,folder && remove);
         items.push_back({src,name});
     }
     bool exists=GetFileAttributesW(path.c_str())!=INVALID_FILE_ATTRIBUTES;
@@ -394,11 +414,7 @@ template<class C> int modify(C* archive,C* sub,C* root,C* list,int flags,bool re
     if(exists){
         Archive old(path,0);
         while(old.advance()){
-            if(any_of(items.begin(),items.end(),[&](auto& i){
-                return !_wcsicmp(i.name.c_str(),old.name.c_str()) ||
-                  (i.name.back()=='\\' && (!_wcsnicmp(i.name.c_str(),old.name.c_str(),i.name.size()) ||
-                    !_wcsicmp(i.name.c_str(),(old.name+L'\\').c_str())));
-            })){matched=true;continue;}
+            if(selection.matches(old.name)){matched=true;continue;}
             ++count;
             seek(old.file.get(),old.start);
             for(auto left=old.next-old.start;left;){

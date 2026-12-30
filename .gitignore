@@ -16,6 +16,11 @@
 !/Test.cpp
 !/build.ps1
 !/index.html
+!/ru.html
+!/style.css
+!/stack.svg
+!/mark.svg
+!/package.ps1
 !/pluginst.inf
 !/release.ps1
 !/settings-en.png

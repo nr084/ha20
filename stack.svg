@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 400" fill="none" stroke="#006c64" stroke-width="1.55">
+<defs><path id="sheet" d="M-186 -12 -19 -99 Q0 -109 19 -99 L186 -12 Q209 0 186 12 L19 99 Q0 109 -19 99 L-186 12 Q-209 0 -186 -12Z"/></defs>
+<use href="#sheet" transform="translate(230 289) rotate(0.00)" />
+<use href="#sheet" transform="translate(230 283) rotate(2.70)" />
+<use href="#sheet" transform="translate(230 277) rotate(5.29)" />
+<use href="#sheet" transform="translate(230 271) rotate(7.64)" />
+<use href="#sheet" transform="translate(230 265) rotate(9.66)" />
+<use href="#sheet" transform="translate(230 259) rotate(11.26)" />
+<use href="#sheet" transform="translate(230 253) rotate(12.36)" />
+<use href="#sheet" transform="translate(230 247) rotate(12.93)" />
+<use href="#sheet" transform="translate(230 241) rotate(12.93)" />
+<use href="#sheet" transform="translate(230 235) rotate(12.36)" />
+<use href="#sheet" transform="translate(230 229) rotate(11.26)" />
+<use href="#sheet" transform="translate(230 223) rotate(9.66)" />
+<use href="#sheet" transform="translate(230 217) rotate(7.64)" />
+<use href="#sheet" transform="translate(230 211) rotate(5.29)" />
+<use href="#sheet" transform="translate(230 205) rotate(2.70)" />
+<use href="#sheet" transform="translate(230 199) rotate(0.00)" />
+<use href="#sheet" transform="translate(230 193) rotate(-2.70)" />
+<use href="#sheet" transform="translate(230 187) rotate(-5.29)" />
+<use href="#sheet" transform="translate(230 181) rotate(-7.64)" />
+<use href="#sheet" transform="translate(230 175) rotate(-9.66)" />
+<use href="#sheet" transform="translate(230 169) rotate(-11.26)" />
+<use href="#sheet" transform="translate(230 163) rotate(-12.36)" />
+<use href="#sheet" transform="translate(230 157) rotate(-12.93)" />
+<use href="#sheet" transform="translate(230 151) rotate(-12.93)" />
+<use href="#sheet" transform="translate(230 145) rotate(-12.36)" />
+<use href="#sheet" transform="translate(230 139) rotate(-11.26)" />
+<use href="#sheet" transform="translate(230 133) rotate(-9.66)" />
+<use href="#sheet" transform="translate(230 127) rotate(-7.64)" />
+<use href="#sheet" transform="translate(230 121) rotate(-5.29)" />
+<use href="#sheet" transform="translate(230 115) rotate(-2.70)" />
+<use href="#sheet" transform="translate(230 109) rotate(-0.00)" fill="#faf9f2"/>
+<g transform="translate(230 109) scale(1 .525) rotate(-45)"><rect x="-99" y="-99" width="198" height="198" rx="12" stroke-dasharray="4 5"/><path fill="#006c64" stroke="none" d="M-73 -43h15v35h36v-35h15v86h-15V6h-36v37h-15z M2 43l30-86h18l31 86H64l-7-21H24l-7 21z M28 9h25L41-28z" fill-rule="evenodd"/></g></svg>

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WCX-HA — Архивы HA в Total Commander</title>
+<meta name="description" content="Открывайте и создавайте архивы .ha в Total Commander. Ищите текст внутри архива, извлекайте отдельные файлы и обновляйте содержимое прямо в файловой панели.">
+<link rel="alternate" hreflang="en" href="https://nr084.github.io/wcx-ha/">
+<link rel="alternate" hreflang="ru" href="https://nr084.github.io/wcx-ha/ru.html">
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<a class="brand" href="index.html"><img src="mark.svg" alt="">WCX-HA</a>
+<nav aria-label="Язык"><a lang="en" href="index.html">English</a><a lang="ru" aria-current="page" href="ru.html">Русский</a></nav>
+<a href="https://github.com/nr084/wcx-ha">GitHub ↗</a>
+</header>
+<main>
+<section class="hero">
+<div><small>Total Commander &nbsp; / &nbsp; Архиватор</small>
+<h1>WCX-HA</h1>
+<p>Открывайте и создавайте архивы .ha в Total Commander. Ищите текст внутри архива, извлекайте отдельные файлы и обновляйте содержимое прямо в файловой панели.</p>
+<div class="actions"><a class="button" href="https://github.com/nr084/wcx-ha/releases/latest/download/wcx_HA_2.3.zip">↓ &nbsp;Скачать ZIP</a><a href="#methods">Методы сжатия ↓</a></div>
+<div class="spec">v2.3 &nbsp; · &nbsp; Windows x86 / x64 &nbsp; · &nbsp; <a href="https://github.com/nr084/wcx-ha/releases/latest/download/SHA256SUMS.txt">SHA-256</a></div></div>
+<img src="stack.svg" alt="" width="460" height="400">
+</section>
+<section>
+<div><h2>Установка</h2><p>Откройте wcx_HA_2.3.zip в Total Commander и подтвердите установку. Если для HA уже назначен старый плагин, замените привязку.</p><p>Чтобы создать архив, выделите файлы, нажмите Alt+F5 и выберите HA. Для поиска текста включите поиск в архивах.</p></div>
+<dl><div><dt><kbd>Enter</kbd></dt><dd>Открыть архив</dd></div>
+<div><dt><kbd>F5</kbd></dt><dd>Извлечь выбранные файлы</dd></div>
+<div><dt><kbd>Alt+F5</kbd></dt><dd>Создать архив</dd></div>
+<div><dt><kbd>Alt+F7</kbd></dt><dd>Поиск внутри архивов</dd></div></dl>
+</section>
+<section id="methods">
+<div><h2>Методы сжатия</h2><p>Выберите HA в окне упаковки и откройте настройки. Выбор сохраняется для следующих архивов.</p></div>
+<dl><div><dt>HSC</dt><dd>Текст и исходный код. Контекстное сжатие выбрано по умолчанию.</dd></div>
+<div><dt>ASC</dt><dd>Файлы разных типов. Словарный алгоритм находит повторяющиеся фрагменты.</dd></div>
+<div><dt>CPY</dt><dd>Фото JPEG, видео и готовые архивы. Сохраняет файлы без сжатия.</dd></div></dl>
+</section>
+<details id="limits"><summary>Совместимость и ограничения</summary><p>В архиве может быть до 65 535 записей. Размер каждого файла и его сжатого потока должен быть меньше 4 ГиБ. Для обновления нужно место под временную копию.</p><p>Пути Windows поддерживают Unicode. Имена в HA используют системную ANSI-кодировку и не могут содержать байт 0xFF. Шифрование, многотомные архивы и специальные записи Unix не поддерживаются.</p></details>
+</main>
+<footer><span>WCX-HA © 2026 nr084</span><a href="https://github.com/nr084/wcx-ha/blob/main/LICENSE">GPL v2</a><a href="https://github.com/nr084/wcx-ha/issues">Сообщить об ошибке ↗</a><a href="https://nr084.github.io/wcx-observer/ru/">WCX-Observer ↗</a></footer>
+</body>
+</html>

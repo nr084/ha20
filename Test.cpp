@@ -1,4 +1,4 @@
-// © nr084, 29.12.2026
+// © nr084, 30.12.2026
 #include <windows.h>
 #include <cstdio>
 #include <cstdlib>
@@ -133,6 +133,17 @@ int main(){
         CloseArchive(a);
         CHECK(PackFilesW(path,nullptr,L".",L"..\\a.bin\0",2)==12);
     }
+    DeleteFileW(path);
+    CHECK(PackFilesW(path,nullptr,L".",L"a.bin\0A.bin\0",2)==E_BAD_DATA);
+    CHECK(!PackFilesW(path,L"one\\sub",L".",L"a.bin\0",2));
+    CHECK(!PackFilesW(path,L"ones",L".",L"a.bin\0",2));
+    CHECK(!PackFilesW(path,L"ones",L".",L"a.bin\0",2));
+    CHECK(!DeleteFilesW(path,L"ONE\\*.*\0"));
+    HANDLE tree=OpenArchiveW(&d);
+    CHECK(tree && !ReadHeaderExW(tree,&h) && !wcscmp(h.FileName,L"ones\\a.bin"));
+    CHECK(!ProcessFileW(tree,PK_TEST,nullptr,nullptr));
+    CHECK(ReadHeaderExW(tree,&h)==E_END_ARCHIVE);
+    CloseArchive(tree);
     DeleteFileW(path);
     CHECK(!PackFilesW(path,nullptr,L".",L"a.bin\0",3));
     CHECK(GetFileAttributesW(L"a.bin")==INVALID_FILE_ATTRIBUTES);
